@@ -111,6 +111,24 @@ app.post('/auth/login', async (req, res, next) => {
   }
 });
 
+app.get('/public/info', (req, res) => {
+  res.json({ message: 'Welcome stranger! This info is public.' });
+});
+
+app.get('/protected/profile', (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Access token required' });
+  }
+
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return res.status(401).json({ error: 'Access token required' });
+  }
+
+  return res.json({ message: 'Access token presented', token_present: true });
+});
+
 app.get('/tasks', async (req, res, next) => {
   try {
     const tasks = await getAllTasks();
