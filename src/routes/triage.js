@@ -1,5 +1,6 @@
 const express = require('express');
 const { triageInputSchema, triageOutputSchema, STUB_TRIAGE_OUTPUT } = require('../llm/schema');
+const { callModel } = require('../llm/client');
 
 const router = express.Router();
 
@@ -19,9 +20,8 @@ router.post('/triage', async (req, res, next) => {
       return res.status(200).json(validatedStub);
     }
 
-    return res.status(501).json({
-      error: 'Live LLM triage not wired yet; set LLM_STUB=1 to test stub mode.',
-    });
+    const result = await callModel(parsedInput.data.text);
+    return res.status(200).json({ raw: result.rawText });
   } catch (err) {
     return next(err);
   }

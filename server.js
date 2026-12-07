@@ -258,7 +258,7 @@ app.use((err, req, res, next) => {
 async function startServer() {
   if (process.env.DATABASE_URL) {
     try {
-      await initDb(3, 1000);
+      await initDb(1, 0);
       console.log('Connected to PostgreSQL');
     } catch (err) {
       console.warn('PostgreSQL unavailable at startup (task routes will retry/fail until DB is up):', err.message);
