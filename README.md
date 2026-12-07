@@ -1,21 +1,51 @@
 # Task API
 
-A lightweight SQLite-backed CRUD API for managing a to-do list, built with Node.js, Express, `better-sqlite3`, and Swagger UI for the **FlyRank Internship · Backend Track · Week 2 (A1) & Week 3 (A2)**.
+A containerized CRUD API for managing a to-do list, built with Node.js, Express, PostgreSQL (`pg`), Docker Compose, and Swagger UI for the **FlyRank Internship · Backend Track (Assignments A1–A3)**.
 
-Tasks are persisted on disk in a local SQLite database (`tasks.db`), so data survives server restarts. On first startup, `db.js` creates `tasks.db` and the `tasks` table automatically and seeds 3 initial tasks only when the table is empty.
+Storage progression in this repository:
+1. **A1:** In-memory array
+2. **A2:** Local SQLite file (`tasks.db`)
+3. **A3:** Containerized PostgreSQL (`postgres:16-alpine`) with persistent Docker volume (`taskdata`)
 
-## Run Locally
+## Run Everything in One Command
 
-Requires Node.js 18+ (tested on Node.js v22.20.0).
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine + Compose).
 
 ```bash
-npm install && npm start
+cp .env.example .env && docker compose up
 ```
 
-The server starts on `http://localhost:3000`:
+*(On Windows Command Prompt, use `copy .env.example .env && docker compose up`.)*
+
+This starts:
+- `db`: PostgreSQL 16 with persistent volume `taskdata` and health check
+- `api`: Express Task API on `http://localhost:3000`, which automatically creates the `tasks` table and seeds 3 initial tasks on first run
+
+Access points:
 - API root: `http://localhost:3000/`
 - Health check: `http://localhost:3000/health`
 - Interactive Swagger UI: `http://localhost:3000/docs`
+
+### Running API Locally Against Dockerized Postgres
+
+If you prefer running `node server.js` outside a container against a standalone Postgres container:
+
+```bash
+docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks -p 5432:5432 -v taskdata:/var/lib/postgresql/data -d postgres:16-alpine
+cp .env.example .env
+npm install && npm start
+```
+
+## Environment Variables
+
+Secrets live in `.env` (git-ignored) rather than hardcoded in source files. Copy [.env.example](./.env.example) to `.env` before running:
+
+| Variable | Purpose | Example |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | PostgreSQL connection string used when running `node server.js` locally | `postgres://postgres:dev@localhost:5432/tasks` |
+| `POSTGRES_USER` | PostgreSQL user for Compose `db` and `api` services | `postgres` |
+| `POSTGRES_PASSWORD` | PostgreSQL password for Compose `db` and `api` services | `dev` |
+| `POSTGRES_DB` | Database name for Compose `db` and `api` services | `tasks` |
 
 ## Endpoints
 
@@ -23,7 +53,7 @@ The server starts on `http://localhost:3000`:
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | Returns API name, version, and base endpoints | `200` |
 | `GET` | `/health` | Health check returning `{"status":"ok"}` | `200` |
-| `GET` | `/tasks` | Lists all tasks stored in SQLite | `200` |
+| `GET` | `/tasks` | Lists all tasks from PostgreSQL | `200` |
 | `GET` | `/tasks/:id` | Returns a single task by numeric ID | `200`, `404` |
 | `POST` | `/tasks` | Creates a new task (`title` required, `done` defaults to `false`) | `201`, `400` |
 | `PUT` | `/tasks/:id` | Updates a task's `title` and/or `done` flag | `200`, `400`, `404` |
@@ -31,8 +61,6 @@ The server starts on `http://localhost:3000`:
 | `GET` | `/docs` | Serves interactive Swagger UI from `openapi.json` | `200` |
 
 ## Example `curl -i` Session
-
-Create a task:
 
 ```bash
 curl -i -X POST http://localhost:3000/tasks \
@@ -53,43 +81,12 @@ Keep-Alive: timeout=5
 {"id":4,"title":"Buy milk","done":false}
 ```
 
-Update, validate, and delete:
+## Database & Swagger Screenshots
 
-```bash
-# Update task 4
-curl -i -X PUT http://localhost:3000/tasks/4 \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Buy oat milk","done":true}'
+PostgreSQL (`psql` `\dt` and `SELECT * FROM tasks;`):
 
-# Missing title returns 400 Bad Request
-curl -i -X POST http://localhost:3000/tasks \
-  -H "Content-Type: application/json" \
-  -d '{}'
+![PostgreSQL psql verification](docs/postgres-psql.png)
 
-# Unknown ID returns 404 Not Found
-curl -i http://localhost:3000/tasks/99
-
-# Delete task 4 (204 No Content)
-curl -i -X DELETE http://localhost:3000/tasks/4
-```
-
-## Swagger UI
-
-Interactive OpenAPI 3.0.3 documentation (defined in [openapi.json](./openapi.json)) is served at `http://localhost:3000/docs`.
+Interactive Swagger UI ([openapi.json](./openapi.json) served at `/docs`):
 
 ![Task API Swagger UI](docs/swagger-ui.png)
-
-## Database (SQLite)
-
-- **Why SQLite:** SQLite runs in-process from a single local file (`tasks.db`) with zero external database server setup, supports parameterized SQL queries via `better-sqlite3`, and persists tasks across server restarts.
-- **Database location:** `./tasks.db` in the repository root, initialized automatically by [db.js](./db.js) when the server starts. `tasks.db` is listed in `.gitignore` so every fresh clone starts cleanly with the 3 seeded tasks.
-
-### Direct SQL Query Example
-
-```sql
-DELETE FROM tasks WHERE done = 1;
-```
-
-Running `UPDATE tasks SET done = 1;` followed by `DELETE FROM tasks WHERE done = 1;` directly against `tasks.db` removed all 3 completed tasks (`changes: 3`), and calling `GET /tasks` immediately returned `[]` with no server restart—confirming the API and DB Browser read from the same `tasks.db` file.
-
-![DB Browser for SQLite](docs/db-browser.png)
