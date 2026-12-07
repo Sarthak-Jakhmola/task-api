@@ -6,5 +6,6 @@ node_modules/
 tasks.db
 tasks.db-*
 screenshots/
+logs/*.jsonl
 
 
