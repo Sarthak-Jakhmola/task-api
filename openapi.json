@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Task API",
+    "title": "Task & Auth API",
     "version": "1.0.0",
-    "description": "An in-memory CRUD API for managing a to-do list (FlyRank Internship · Backend Track · Week 2 · Assignment A1)."
+    "description": "CRUD Task API backed by PostgreSQL with Supabase Auth JWT verification (FlyRank Internship · Backend Track · A1–A4)."
   },
   "servers": [
     {
@@ -14,8 +14,9 @@
   "paths": {
     "/": {
       "get": {
+        "tags": ["System"],
         "summary": "API metadata",
-        "description": "Returns basic information about the Task API.",
+        "description": "Returns basic information about the API.",
         "responses": {
           "200": {
             "description": "API info",
@@ -29,7 +30,7 @@
                     "endpoints": {
                       "type": "array",
                       "items": { "type": "string" },
-                      "example": ["/tasks", "/health", "/docs"]
+                      "example": ["/tasks"]
                     }
                   }
                 }
@@ -41,6 +42,7 @@
     },
     "/health": {
       "get": {
+        "tags": ["System"],
         "summary": "Health check",
         "description": "Checks whether the server is up and responding.",
         "responses": {
@@ -60,10 +62,167 @@
         }
       }
     },
+    "/auth/signup": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Create a new user account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthCredentials" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created"
+          },
+          "400": {
+            "description": "Invalid request body",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Log in and receive a JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthCredentials" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful, returns access_token and refresh_token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing email or password",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid login credentials",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "End the user's session",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "204": {
+            "description": "Session ended (no content)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/info": {
+      "get": {
+        "tags": ["Public"],
+        "summary": "Public info (no auth)",
+        "responses": {
+          "200": {
+            "description": "Public message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Welcome stranger! This info is public."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/protected/profile": {
+      "get": {
+        "tags": ["Protected"],
+        "summary": "Get the logged-in user's profile",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Authenticated user profile",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserProfile" }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/protected/dashboard": {
+      "get": {
+        "tags": ["Protected"],
+        "summary": "Get the logged-in user's protected dashboard",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Protected dashboard data"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tasks": {
       "get": {
+        "tags": ["Tasks"],
         "summary": "List all tasks",
-        "description": "Returns all tasks currently stored in memory.",
+        "description": "Returns all tasks from PostgreSQL.",
         "responses": {
           "200": {
             "description": "Array of tasks",
@@ -79,6 +238,7 @@
         }
       },
       "post": {
+        "tags": ["Tasks"],
         "summary": "Create a new task",
         "description": "Creates a new task with done initialized to false and returns it.",
         "requestBody": {
@@ -120,6 +280,7 @@
         }
       ],
       "get": {
+        "tags": ["Tasks"],
         "summary": "Get a single task",
         "description": "Returns a task by its numeric ID.",
         "responses": {
@@ -142,6 +303,7 @@
         }
       },
       "put": {
+        "tags": ["Tasks"],
         "summary": "Update a task",
         "description": "Updates a task's title and/or done status.",
         "requestBody": {
@@ -180,6 +342,7 @@
         }
       },
       "delete": {
+        "tags": ["Tasks"],
         "summary": "Delete a task",
         "description": "Removes a task by its numeric ID.",
         "responses": {
@@ -199,7 +362,39 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "schemas": {
+      "AuthCredentials": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "test@example.com" },
+          "password": { "type": "string", "example": "password123" }
+        },
+        "required": ["email", "password"]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string" },
+          "refresh_token": { "type": "string" },
+          "token_type": { "type": "string", "example": "bearer" },
+          "expires_in": { "type": "integer", "example": 3600 }
+        }
+      },
+      "UserProfile": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
       "Task": {
         "type": "object",
         "properties": {
@@ -226,7 +421,7 @@
       "ErrorResponse": {
         "type": "object",
         "properties": {
-          "error": { "type": "string", "example": "Task 99 not found" }
+          "error": { "type": "string", "example": "Invalid or expired token" }
         }
       }
     }
