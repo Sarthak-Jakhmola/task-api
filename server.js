@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const openapiSpec = require('./openapi.json');
-const { initDb } = require('./db');
+const { initDb, getAllTasks, getTaskById } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -24,21 +24,12 @@ function validateTitle(title) {
   return null;
 }
 
-function formatTask(row) {
-  return {
-    id: row.id,
-    title: row.title,
-    done: Boolean(row.done),
-  };
-}
-
-function findTaskByParam(idParam) {
+function parsePositiveIntId(idParam) {
   const id = Number(idParam);
   if (!Number.isInteger(id) || id <= 0) {
     return null;
   }
-  const row = db.prepare('SELECT id, title, done FROM tasks WHERE id = ?').get(id);
-  return row ? formatTask(row) : null;
+  return id;
 }
 
 app.get('/', (req, res) => {
@@ -53,17 +44,29 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.get('/tasks', (req, res) => {
-  const rows = db.prepare('SELECT id, title, done FROM tasks ORDER BY id').all();
-  res.json(rows.map(formatTask));
+app.get('/tasks', async (req, res, next) => {
+  try {
+    const tasks = await getAllTasks();
+    res.json(tasks);
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.get('/tasks/:id', (req, res) => {
-  const task = findTaskByParam(req.params.id);
-  if (!task) {
-    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+app.get('/tasks/:id', async (req, res, next) => {
+  try {
+    const id = parsePositiveIntId(req.params.id);
+    if (!id) {
+      return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    }
+    const task = await getTaskById(id);
+    if (!task) {
+      return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    }
+    return res.json(task);
+  } catch (err) {
+    return next(err);
   }
-  return res.json(task);
 });
 
 app.post('/tasks', (req, res) => {

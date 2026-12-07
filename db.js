@@ -53,4 +53,14 @@ async function initDb(retries = 10, delayMs = 2000) {
   }
 }
 
-module.exports = { pool, initDb };
+async function getAllTasks() {
+  const { rows } = await pool.query('SELECT id, title, done FROM tasks ORDER BY id');
+  return rows;
+}
+
+async function getTaskById(id) {
+  const { rows } = await pool.query('SELECT id, title, done FROM tasks WHERE id = $1', [id]);
+  return rows[0] || null;
+}
+
+module.exports = { pool, initDb, getAllTasks, getTaskById };
