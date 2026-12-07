@@ -11,6 +11,7 @@ const {
   deleteTask,
 } = require('./db');
 const { supabase, getSupabaseClient } = require('./supabase');
+const requireAuth = require('./middleware/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -111,35 +112,38 @@ app.post('/auth/login', async (req, res, next) => {
   }
 });
 
+app.post('/auth/logout', requireAuth, async (req, res, next) => {
+  try {
+    const { error } = await getSupabaseClient().auth.signOut();
+    if (error) {
+      return res.status(400).json({ error: error.message });
+    }
+    return res.status(204).send();
+  } catch (err) {
+    return next(err);
+  }
+});
+
 app.get('/public/info', (req, res) => {
   res.json({ message: 'Welcome stranger! This info is public.' });
 });
 
-app.get('/protected/profile', async (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Access token required' });
-    }
+app.get('/protected/profile', requireAuth, (req, res) => {
+  return res.json({
+    id: req.user.id,
+    email: req.user.email,
+    created_at: req.user.created_at,
+  });
+});
 
-    const token = authHeader.slice(7).trim();
-    if (!token) {
-      return res.status(401).json({ error: 'Access token required' });
-    }
-
-    const { data, error } = await getSupabaseClient().auth.getUser(token);
-    if (error || !data || !data.user) {
-      return res.status(401).json({ error: 'Invalid or expired token' });
-    }
-
-    return res.json({
-      id: data.user.id,
-      email: data.user.email,
-      created_at: data.user.created_at,
-    });
-  } catch (err) {
-    return next(err);
-  }
+app.get('/protected/dashboard', requireAuth, (req, res) => {
+  return res.json({
+    message: 'Welcome to your protected dashboard',
+    user: {
+      id: req.user.id,
+      email: req.user.email,
+    },
+  });
 });
 
 app.get('/tasks', async (req, res, next) => {
