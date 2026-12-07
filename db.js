@@ -1,11 +1,17 @@
 const { Pool } = require('pg');
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error('DATABASE_URL environment variable is required. Copy .env.example to .env.');
-}
+let pool = null;
 
-const pool = new Pool({ connectionString });
+function getPool() {
+  if (!pool) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error('DATABASE_URL environment variable is required for task storage.');
+    }
+    pool = new Pool({ connectionString });
+  }
+  return pool;
+}
 
 const SEED_TASKS = [
   { title: 'Set up Node and Express server', done: true },
@@ -14,9 +20,10 @@ const SEED_TASKS = [
 ];
 
 async function initDb(retries = 10, delayMs = 2000) {
+  const db = getPool();
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
-      await pool.query(`
+      await db.query(`
         CREATE TABLE IF NOT EXISTS tasks (
           id SERIAL PRIMARY KEY,
           title TEXT NOT NULL,
@@ -24,9 +31,9 @@ async function initDb(retries = 10, delayMs = 2000) {
         )
       `);
 
-      const { rows } = await pool.query('SELECT COUNT(*)::int AS count FROM tasks');
+      const { rows } = await db.query('SELECT COUNT(*)::int AS count FROM tasks');
       if (rows[0].count === 0) {
-        const client = await pool.connect();
+        const client = await db.connect();
         try {
           await client.query('BEGIN');
           for (const task of SEED_TASKS) {
@@ -54,17 +61,17 @@ async function initDb(retries = 10, delayMs = 2000) {
 }
 
 async function getAllTasks() {
-  const { rows } = await pool.query('SELECT id, title, done FROM tasks ORDER BY id');
+  const { rows } = await getPool().query('SELECT id, title, done FROM tasks ORDER BY id');
   return rows;
 }
 
 async function getTaskById(id) {
-  const { rows } = await pool.query('SELECT id, title, done FROM tasks WHERE id = $1', [id]);
+  const { rows } = await getPool().query('SELECT id, title, done FROM tasks WHERE id = $1', [id]);
   return rows[0] || null;
 }
 
 async function createTask(title) {
-  const { rows } = await pool.query(
+  const { rows } = await getPool().query(
     'INSERT INTO tasks (title, done) VALUES ($1, $2) RETURNING id, title, done',
     [title, false]
   );
@@ -72,7 +79,7 @@ async function createTask(title) {
 }
 
 async function updateTask(id, title, done) {
-  const { rows } = await pool.query(
+  const { rows } = await getPool().query(
     'UPDATE tasks SET title = $1, done = $2 WHERE id = $3 RETURNING id, title, done',
     [title, done, id]
   );
@@ -80,8 +87,8 @@ async function updateTask(id, title, done) {
 }
 
 async function deleteTask(id) {
-  const result = await pool.query('DELETE FROM tasks WHERE id = $1', [id]);
+  const result = await getPool().query('DELETE FROM tasks WHERE id = $1', [id]);
   return result.rowCount > 0;
 }
 
-module.exports = { pool, initDb, getAllTasks, getTaskById, createTask, updateTask, deleteTask };
+module.exports = { getPool, initDb, getAllTasks, getTaskById, createTask, updateTask, deleteTask };

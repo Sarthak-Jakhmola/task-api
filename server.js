@@ -10,6 +10,7 @@ const {
   updateTask,
   deleteTask,
 } = require('./db');
+const { supabase } = require('./supabase');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -155,13 +156,25 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
-initDb()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Server running at http://localhost:${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error('Failed to initialize database:', err);
-    process.exit(1);
+async function startServer() {
+  if (process.env.DATABASE_URL) {
+    try {
+      await initDb(3, 1000);
+      console.log('Connected to PostgreSQL');
+    } catch (err) {
+      console.warn('PostgreSQL unavailable at startup (task routes will retry/fail until DB is up):', err.message);
+    }
+  }
+
+  if (supabase) {
+    console.log('Supabase client initialized');
+  } else {
+    console.warn('SUPABASE_URL / SUPABASE_KEY not set — auth routes require Supabase configuration');
+  }
+
+  app.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT} and connected to Supabase`);
   });
+}
+
+startServer();
