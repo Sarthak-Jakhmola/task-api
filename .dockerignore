@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+.env.*
+tasks.db
+tasks.db-*
+screenshots
+docs
+*.log
+README.md
