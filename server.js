@@ -16,13 +16,6 @@ app.use((err, req, res, next) => {
   return next(err);
 });
 
-const tasks = [
-  { id: 1, title: 'Set up Node and Express server', done: true },
-  { id: 2, title: 'Build CRUD endpoints for tasks', done: false },
-  { id: 3, title: 'Test API in Swagger UI', done: false },
-];
-let nextId = 4;
-
 function validateTitle(title) {
   if (typeof title !== 'string' || title.trim().length === 0) {
     return 'Field "title" is required and must be a non-empty string';
@@ -113,24 +106,33 @@ app.put('/tasks/:id', (req, res) => {
     return res.status(400).json({ error: 'Field "done" must be a boolean' });
   }
 
-  if (hasTitle) {
-    task.title = body.title.trim();
-  }
-  if (hasDone) {
-    task.done = body.done;
-  }
+  const updatedTitle = hasTitle ? body.title.trim() : task.title;
+  const updatedDone = hasDone ? body.done : task.done;
 
-  return res.json(task);
+  db.prepare('UPDATE tasks SET title = ?, done = ? WHERE id = ?').run(
+    updatedTitle,
+    updatedDone ? 1 : 0,
+    task.id
+  );
+
+  const updatedTask = db
+    .prepare('SELECT id, title, done FROM tasks WHERE id = ?')
+    .get(task.id);
+
+  return res.json(formatTask(updatedTask));
 });
 
 app.delete('/tasks/:id', (req, res) => {
-  const task = findTaskByParam(req.params.id);
-  if (!task) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
     return res.status(404).json({ error: `Task ${req.params.id} not found` });
   }
 
-  const index = tasks.indexOf(task);
-  tasks.splice(index, 1);
+  const info = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  if (info.changes === 0) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  }
+
   return res.status(204).send();
 });
 
