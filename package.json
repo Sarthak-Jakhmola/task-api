@@ -4,7 +4,8 @@
   "description": "In-memory CRUD Task API with Swagger UI (FlyRank Backend Track W2 A1)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "eval": "node evals/run-eval.js"
   },
   "keywords": [
     "express",

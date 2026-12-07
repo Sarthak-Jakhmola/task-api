@@ -359,6 +359,62 @@
           }
         }
       }
+    },
+    "/triage": {
+      "post": {
+        "tags": ["LLM"],
+        "summary": "Classify a messy support or task message into structured JSON",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TriageInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated triage classification",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TriageOutput" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input text",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "422": {
+            "description": "Model output failed schema validation after repair attempt",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream LLM provider error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "504": {
+            "description": "LLM request timed out",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -417,6 +473,44 @@
           "title": { "type": "string", "example": "Buy oat milk" },
           "done": { "type": "boolean", "example": true }
         }
+      },
+      "TriageInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "example": "I was charged twice on my monthly invoice and need a refund."
+          }
+        },
+        "required": ["text"]
+      },
+      "TriageOutput": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["billing", "bug", "feature", "other"],
+            "example": "billing"
+          },
+          "urgency": {
+            "type": "string",
+            "enum": ["low", "normal", "high"],
+            "example": "high"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "example": 0.95
+          },
+          "reason": {
+            "type": "string",
+            "example": "The user reports a duplicate invoice charge."
+          }
+        },
+        "required": ["category", "urgency", "confidence", "reason"]
       },
       "ErrorResponse": {
         "type": "object",

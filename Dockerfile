@@ -7,6 +7,9 @@ RUN npm ci --omit=dev
 
 COPY server.js db.js supabase.js openapi.json ./
 COPY middleware ./middleware
+COPY src ./src
+COPY prompts ./prompts
+COPY logs ./logs
 
 EXPOSE 3000
 
