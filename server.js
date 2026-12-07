@@ -30,12 +30,21 @@ function validateTitle(title) {
   return null;
 }
 
+function formatTask(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    done: Boolean(row.done),
+  };
+}
+
 function findTaskByParam(idParam) {
   const id = Number(idParam);
   if (!Number.isInteger(id) || id <= 0) {
     return null;
   }
-  return tasks.find((task) => task.id === id) || null;
+  const row = db.prepare('SELECT id, title, done FROM tasks WHERE id = ?').get(id);
+  return row ? formatTask(row) : null;
 }
 
 app.get('/', (req, res) => {
@@ -51,7 +60,8 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/tasks', (req, res) => {
-  res.json(tasks);
+  const rows = db.prepare('SELECT id, title, done FROM tasks ORDER BY id').all();
+  res.json(rows.map(formatTask));
 });
 
 app.get('/tasks/:id', (req, res) => {
