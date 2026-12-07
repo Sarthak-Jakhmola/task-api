@@ -1,8 +1,8 @@
 # Task API
 
-A lightweight in-memory CRUD API for managing a to-do list, built with Node.js, Express, and Swagger UI for the **FlyRank Internship · Backend Track · Week 2 · Assignment A1**.
+A lightweight SQLite-backed CRUD API for managing a to-do list, built with Node.js, Express, `better-sqlite3`, and Swagger UI for the **FlyRank Internship · Backend Track · Week 2 (A1) & Week 3 (A2)**.
 
-Data is stored in memory (seeded with 3 initial tasks on startup), so changes reset whenever the server restarts.
+Tasks are persisted on disk in a local SQLite database (`tasks.db`), so data survives server restarts. On first startup, `db.js` creates `tasks.db` and the `tasks` table automatically and seeds 3 initial tasks only when the table is empty.
 
 ## Run Locally
 
@@ -23,7 +23,7 @@ The server starts on `http://localhost:3000`:
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | Returns API name, version, and base endpoints | `200` |
 | `GET` | `/health` | Health check returning `{"status":"ok"}` | `200` |
-| `GET` | `/tasks` | Lists all in-memory tasks | `200` |
+| `GET` | `/tasks` | Lists all tasks stored in SQLite | `200` |
 | `GET` | `/tasks/:id` | Returns a single task by numeric ID | `200`, `404` |
 | `POST` | `/tasks` | Creates a new task (`title` required, `done` defaults to `false`) | `201`, `400` |
 | `PUT` | `/tasks/:id` | Updates a task's `title` and/or `done` flag | `200`, `400`, `404` |
@@ -78,3 +78,18 @@ curl -i -X DELETE http://localhost:3000/tasks/4
 Interactive OpenAPI 3.0.3 documentation (defined in [openapi.json](./openapi.json)) is served at `http://localhost:3000/docs`.
 
 ![Task API Swagger UI](docs/swagger-ui.png)
+
+## Database (SQLite)
+
+- **Why SQLite:** SQLite runs in-process from a single local file (`tasks.db`) with zero external database server setup, supports parameterized SQL queries via `better-sqlite3`, and persists tasks across server restarts.
+- **Database location:** `./tasks.db` in the repository root, initialized automatically by [db.js](./db.js) when the server starts. `tasks.db` is listed in `.gitignore` so every fresh clone starts cleanly with the 3 seeded tasks.
+
+### Direct SQL Query Example
+
+```sql
+DELETE FROM tasks WHERE done = 1;
+```
+
+Running `UPDATE tasks SET done = 1;` followed by `DELETE FROM tasks WHERE done = 1;` directly against `tasks.db` removed all 3 completed tasks (`changes: 3`), and calling `GET /tasks` immediately returned `[]` with no server restart—confirming the API and DB Browser read from the same `tasks.db` file.
+
+![DB Browser for SQLite](docs/db-browser.png)
