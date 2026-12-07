@@ -115,18 +115,31 @@ app.get('/public/info', (req, res) => {
   res.json({ message: 'Welcome stranger! This info is public.' });
 });
 
-app.get('/protected/profile', (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Access token required' });
-  }
+app.get('/protected/profile', async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Access token required' });
+    }
 
-  const token = authHeader.slice(7).trim();
-  if (!token) {
-    return res.status(401).json({ error: 'Access token required' });
-  }
+    const token = authHeader.slice(7).trim();
+    if (!token) {
+      return res.status(401).json({ error: 'Access token required' });
+    }
 
-  return res.json({ message: 'Access token presented', token_present: true });
+    const { data, error } = await getSupabaseClient().auth.getUser(token);
+    if (error || !data || !data.user) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    return res.json({
+      id: data.user.id,
+      email: data.user.email,
+      created_at: data.user.created_at,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 app.get('/tasks', async (req, res, next) => {
