@@ -15,6 +15,7 @@
   "author": "Sarthak Jakhmola",
   "license": "ISC",
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
     "express": "^5.3.0",
     "swagger-ui-express": "^5.0.1"
   }

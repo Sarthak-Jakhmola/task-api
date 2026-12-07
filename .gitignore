@@ -1,3 +1,7 @@
 node_modules/
 .DS_Store
 *.log
+tasks.db
+tasks.db-*
+screenshots/
+
