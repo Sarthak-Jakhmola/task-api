@@ -5,7 +5,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-COPY server.js db.js openapi.json ./
+COPY server.js db.js supabase.js openapi.json ./
+COPY middleware ./middleware
 
 EXPOSE 3000
 
