@@ -73,6 +73,52 @@ app.post('/tasks', (req, res) => {
   return res.status(201).json(newTask);
 });
 
+app.put('/tasks/:id', (req, res) => {
+  const task = findTaskByParam(req.params.id);
+  if (!task) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const hasTitle = Object.prototype.hasOwnProperty.call(body, 'title');
+  const hasDone = Object.prototype.hasOwnProperty.call(body, 'done');
+
+  if (!hasTitle && !hasDone) {
+    return res.status(400).json({ error: 'Provide at least "title" or "done" to update' });
+  }
+
+  if (hasTitle) {
+    const titleError = validateTitle(body.title);
+    if (titleError) {
+      return res.status(400).json({ error: titleError });
+    }
+  }
+
+  if (hasDone && typeof body.done !== 'boolean') {
+    return res.status(400).json({ error: 'Field "done" must be a boolean' });
+  }
+
+  if (hasTitle) {
+    task.title = body.title.trim();
+  }
+  if (hasDone) {
+    task.done = body.done;
+  }
+
+  return res.json(task);
+});
+
+app.delete('/tasks/:id', (req, res) => {
+  const task = findTaskByParam(req.params.id);
+  if (!task) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  }
+
+  const index = tasks.indexOf(task);
+  tasks.splice(index, 1);
+  return res.status(204).send();
+});
+
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });
