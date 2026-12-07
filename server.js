@@ -12,6 +12,7 @@ const {
 } = require('./db');
 const { supabase, getSupabaseClient } = require('./supabase');
 const requireAuth = require('./middleware/auth');
+const triageRouter = require('./src/routes/triage');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -19,6 +20,8 @@ const PORT = process.env.PORT || 3000;
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
 app.use(express.json());
+app.use(triageRouter);
+
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({ error: 'Invalid JSON request body' });
@@ -244,6 +247,8 @@ app.delete('/tasks/:id', async (req, res, next) => {
     return next(err);
   }
 });
+
+app.use(triageRouter);
 
 app.use((err, req, res, next) => {
   console.error(err);
