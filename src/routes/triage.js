@@ -1,8 +1,20 @@
 const express = require('express');
 const { triageInputSchema, triageOutputSchema, STUB_TRIAGE_OUTPUT } = require('../llm/schema');
-const { triageWithLlm, ValidationQuarantineError } = require('../llm/client');
+const {
+  triageWithLlm,
+  ValidationQuarantineError,
+  LlmTimeoutError,
+  LlmProviderError,
+} = require('../llm/client');
 
 const router = express.Router();
+
+const KILL_SWITCH_FALLBACK = {
+  category: 'other',
+  urgency: 'normal',
+  confidence: 0,
+  reason: 'LLM kill switch active; defaulted to manual review.',
+};
 
 router.post('/triage', async (req, res, next) => {
   try {
@@ -15,9 +27,12 @@ router.post('/triage', async (req, res, next) => {
       });
     }
 
+    if (process.env.LLM_ENABLED === 'false') {
+      return res.status(200).json(triageOutputSchema.parse(KILL_SWITCH_FALLBACK));
+    }
+
     if (process.env.LLM_STUB === '1') {
-      const validatedStub = triageOutputSchema.parse(STUB_TRIAGE_OUTPUT);
-      return res.status(200).json(validatedStub);
+      return res.status(200).json(triageOutputSchema.parse(STUB_TRIAGE_OUTPUT));
     }
 
     const result = await triageWithLlm(parsedInput.data.text);
@@ -25,6 +40,12 @@ router.post('/triage', async (req, res, next) => {
   } catch (err) {
     if (err instanceof ValidationQuarantineError) {
       return res.status(422).json({ error: err.message });
+    }
+    if (err instanceof LlmTimeoutError) {
+      return res.status(504).json({ error: err.message });
+    }
+    if (err instanceof LlmProviderError) {
+      return res.status(err.statusCode).json({ error: err.message });
     }
     return next(err);
   }
