@@ -10,7 +10,7 @@ const {
   updateTask,
   deleteTask,
 } = require('./db');
-const { supabase } = require('./supabase');
+const { supabase, getSupabaseClient } = require('./supabase');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -32,6 +32,15 @@ function validateTitle(title) {
   return null;
 }
 
+function validateCredentials(body) {
+  const email = body && typeof body.email === 'string' ? body.email.trim() : '';
+  const password = body && typeof body.password === 'string' ? body.password : '';
+  if (!email || !password) {
+    return { error: 'Fields "email" and "password" are required' };
+  }
+  return { email, password };
+}
+
 function parsePositiveIntId(idParam) {
   const id = Number(idParam);
   if (!Number.isInteger(id) || id <= 0) {
@@ -50,6 +59,56 @@ app.get('/', (req, res) => {
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
+});
+
+app.post('/auth/signup', async (req, res, next) => {
+  try {
+    const creds = validateCredentials(req.body);
+    if (creds.error) {
+      return res.status(400).json({ error: creds.error });
+    }
+
+    const { data, error } = await getSupabaseClient().auth.signUp({
+      email: creds.email,
+      password: creds.password,
+    });
+
+    if (error) {
+      return res.status(400).json({ error: error.message });
+    }
+
+    return res.status(201).json({ user: data.user });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+app.post('/auth/login', async (req, res, next) => {
+  try {
+    const creds = validateCredentials(req.body);
+    if (creds.error) {
+      return res.status(400).json({ error: creds.error });
+    }
+
+    const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+      email: creds.email,
+      password: creds.password,
+    });
+
+    if (error || !data.session) {
+      return res.status(401).json({ error: 'Invalid login credentials' });
+    }
+
+    return res.status(200).json({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+      token_type: data.session.token_type,
+      expires_in: data.session.expires_in,
+      user: data.user,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 app.get('/tasks', async (req, res, next) => {
