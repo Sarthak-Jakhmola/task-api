@@ -2,7 +2,14 @@ require('dotenv').config();
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
 const openapiSpec = require('./openapi.json');
-const { initDb, getAllTasks, getTaskById } = require('./db');
+const {
+  initDb,
+  getAllTasks,
+  getTaskById,
+  createTask,
+  updateTask,
+  deleteTask,
+} = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -69,75 +76,83 @@ app.get('/tasks/:id', async (req, res, next) => {
   }
 });
 
-app.post('/tasks', (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const titleError = validateTitle(body.title);
-  if (titleError) {
-    return res.status(400).json({ error: titleError });
-  }
-
-  const trimmedTitle = body.title.trim();
-  const info = db.prepare('INSERT INTO tasks (title, done) VALUES (?, ?)').run(trimmedTitle, 0);
-  const createdTask = db
-    .prepare('SELECT id, title, done FROM tasks WHERE id = ?')
-    .get(info.lastInsertRowid);
-
-  return res.status(201).json(formatTask(createdTask));
-});
-
-app.put('/tasks/:id', (req, res) => {
-  const task = findTaskByParam(req.params.id);
-  if (!task) {
-    return res.status(404).json({ error: `Task ${req.params.id} not found` });
-  }
-
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const hasTitle = Object.prototype.hasOwnProperty.call(body, 'title');
-  const hasDone = Object.prototype.hasOwnProperty.call(body, 'done');
-
-  if (!hasTitle && !hasDone) {
-    return res.status(400).json({ error: 'Provide at least "title" or "done" to update' });
-  }
-
-  if (hasTitle) {
+app.post('/tasks', async (req, res, next) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
     const titleError = validateTitle(body.title);
     if (titleError) {
       return res.status(400).json({ error: titleError });
     }
+
+    const createdTask = await createTask(body.title.trim());
+    return res.status(201).json(createdTask);
+  } catch (err) {
+    return next(err);
   }
-
-  if (hasDone && typeof body.done !== 'boolean') {
-    return res.status(400).json({ error: 'Field "done" must be a boolean' });
-  }
-
-  const updatedTitle = hasTitle ? body.title.trim() : task.title;
-  const updatedDone = hasDone ? body.done : task.done;
-
-  db.prepare('UPDATE tasks SET title = ?, done = ? WHERE id = ?').run(
-    updatedTitle,
-    updatedDone ? 1 : 0,
-    task.id
-  );
-
-  const updatedTask = db
-    .prepare('SELECT id, title, done FROM tasks WHERE id = ?')
-    .get(task.id);
-
-  return res.json(formatTask(updatedTask));
 });
 
-app.delete('/tasks/:id', (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(404).json({ error: `Task ${req.params.id} not found` });
-  }
+app.put('/tasks/:id', async (req, res, next) => {
+  try {
+    const id = parsePositiveIntId(req.params.id);
+    if (!id) {
+      return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    }
 
-  const info = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
-  if (info.changes === 0) {
-    return res.status(404).json({ error: `Task ${req.params.id} not found` });
-  }
+    const existing = await getTaskById(id);
+    if (!existing) {
+      return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    }
 
-  return res.status(204).send();
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const hasTitle = Object.prototype.hasOwnProperty.call(body, 'title');
+    const hasDone = Object.prototype.hasOwnProperty.call(body, 'done');
+
+    if (!hasTitle && !hasDone) {
+      return res.status(400).json({ error: 'Provide at least "title" or "done" to update' });
+    }
+
+    if (hasTitle) {
+      const titleError = validateTitle(body.title);
+      if (titleError) {
+        return res.status(400).json({ error: titleError });
+      }
+    }
+
+    if (hasDone && typeof body.done !== 'boolean') {
+      return res.status(400).json({ error: 'Field "done" must be a boolean' });
+    }
+
+    const updatedTitle = hasTitle ? body.title.trim() : existing.title;
+    const updatedDone = hasDone ? body.done : existing.done;
+
+    const updatedTask = await updateTask(id, updatedTitle, updatedDone);
+    return res.json(updatedTask);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+app.delete('/tasks/:id', async (req, res, next) => {
+  try {
+    const id = parsePositiveIntId(req.params.id);
+    if (!id) {
+      return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    }
+
+    const deleted = await deleteTask(id);
+    if (!deleted) {
+      return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    }
+
+    return res.status(204).send();
+  } catch (err) {
+    return next(err);
+  }
+});
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error' });
 });
 
 initDb()
