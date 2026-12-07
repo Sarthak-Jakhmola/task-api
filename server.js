@@ -79,13 +79,13 @@ app.post('/tasks', (req, res) => {
     return res.status(400).json({ error: titleError });
   }
 
-  const newTask = {
-    id: nextId++,
-    title: body.title.trim(),
-    done: false,
-  };
-  tasks.push(newTask);
-  return res.status(201).json(newTask);
+  const trimmedTitle = body.title.trim();
+  const info = db.prepare('INSERT INTO tasks (title, done) VALUES (?, ?)').run(trimmedTitle, 0);
+  const createdTask = db
+    .prepare('SELECT id, title, done FROM tasks WHERE id = ?')
+    .get(info.lastInsertRowid);
+
+  return res.status(201).json(formatTask(createdTask));
 });
 
 app.put('/tasks/:id', (req, res) => {
