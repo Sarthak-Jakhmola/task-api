@@ -6,10 +6,16 @@
   "scripts": {
     "start": "node server.js"
   },
-  "keywords": ["express", "crud", "rest-api", "swagger"],
+  "keywords": [
+    "express",
+    "crud",
+    "rest-api",
+    "swagger"
+  ],
   "author": "Sarthak Jakhmola",
   "license": "ISC",
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "swagger-ui-express": "^5.0.1"
   }
 }
